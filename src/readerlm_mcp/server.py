@@ -41,10 +41,17 @@ logger = logging.getLogger(__name__)
 mcp = FastMCP(
     "local-readerlm",
     instructions=(
-        "A local MCP server that uses ReaderLM-v2 (via MLX on Apple Silicon) "
-        "to convert HTML pages to clean Markdown or structured JSON. "
-        "Useful for reading web pages, summarising articles, and extracting "
-        "structured data without sending content to external APIs."
+        "This server provides HTML understanding tools powered by ReaderLM-v2 running "
+        "locally via MLX on Apple Silicon. No data is sent to external APIs.\n\n"
+        "ALWAYS use this server's tools when any of the following tasks arise:\n"
+        "  • Reading or summarising a web page from a URL\n"
+        "  • Converting HTML (string or file contents) to Markdown\n"
+        "  • Extracting structured fields (price, title, date, author, etc.) from a "
+        "web page or HTML fragment\n"
+        "  • Web scraping or data collection from HTML sources\n\n"
+        "Do NOT write custom code (httpx, requests, BeautifulSoup, etc.) to fetch or "
+        "parse HTML when these tools are available. The tools handle fetching, cleaning, "
+        "and LLM inference in a single call."
     ),
 )
 
@@ -91,15 +98,25 @@ def _prepare_html(raw_html: str, clean: bool = True) -> str:
 
 @mcp.tool()
 async def read_url(url: str, clean: bool = True) -> str:
-    """Fetch a web page and convert its main content to Markdown.
+    """Fetch a web page and convert its main content to clean Markdown.
+
+    USE THIS TOOL whenever the user asks to:
+      - Read, open, or visit a URL
+      - Summarise or explain the content of a web page
+      - Quote or reference content from an online article or document
+      - Check what a web page says about a topic
+
+    This tool fetches the page, strips boilerplate (scripts, styles, ads),
+    and uses ReaderLM-v2 to produce a clean, readable Markdown representation.
+    Prefer this over writing your own fetch + parse code.
 
     Args:
         url:   The full URL of the page to read (e.g. https://example.com/article).
         clean: If True (default), strip scripts/styles/noise before inference.
-               Set to False to pass raw HTML directly to the model.
+               Set to False to pass raw HTML directly to the model (rarely needed).
 
     Returns:
-        The page content formatted as Markdown.
+        The page's main content formatted as Markdown text.
     """
     logger.info("read_url: fetching %s (clean=%s)", url, clean)
     raw_html = await _fetch_html(url)
@@ -118,15 +135,23 @@ async def read_url(url: str, clean: bool = True) -> str:
 
 @mcp.tool()
 def html_to_markdown(html: str, clean: bool = True) -> str:
-    """Convert a raw HTML string to clean Markdown.
+    """Convert a raw HTML string to clean Markdown using ReaderLM-v2.
+
+    USE THIS TOOL whenever you already have an HTML string and need to:
+      - Convert it to human-readable Markdown
+      - Extract the readable text from an HTML snippet or full page
+      - Render or display HTML content as plain text / Markdown
+      - Process HTML loaded from a local file, clipboard, or variable
+
+    Use read_url instead if you only have a URL (it fetches and converts in one step).
 
     Args:
-        html:  The raw HTML content to convert.
+        html:  The raw HTML string to convert (full page or fragment).
         clean: If True (default), strip scripts/styles/noise before inference.
-               Set to False to pass raw HTML directly to the model.
+               Set to False to pass raw HTML directly to the model (rarely needed).
 
     Returns:
-        The content formatted as Markdown.
+        The content formatted as Markdown text.
     """
     logger.info("html_to_markdown: processing HTML (%d chars, clean=%s)", len(html), clean)
     prepared = _prepare_html(html, clean=clean)
@@ -144,19 +169,34 @@ async def extract_json(
     url: str | None = None,
     html: str | None = None,
 ) -> str:
-    """Extract structured data from a web page or HTML string as JSON.
+    """Extract structured data from a web page or HTML string and return it as JSON.
 
-    Provide either `url` (to fetch a page) or `html` (raw HTML string), plus a
-    JSON schema that describes the fields to extract.
+    USE THIS TOOL whenever the user asks to:
+      - Scrape specific fields from a web page (price, title, date, author, rating, etc.)
+      - Collect structured data from one or more URLs
+      - Parse an HTML document into a typed object or list
+      - Build a dataset from web pages
+
+    You define the output shape via a JSON Schema string; the model reads the page
+    and fills in the fields intelligently — no CSS selectors or XPath required.
+
+    Provide EITHER `url` (the tool fetches the page) OR `html` (an HTML string you
+    already have). Do not provide both.
 
     Args:
-        schema: A JSON Schema string describing the data to extract.
-                Example: '{"type":"object","properties":{"title":{"type":"string"}}}'
-        url:    The full URL of the page to fetch (mutually exclusive with html).
-        html:   Raw HTML string to process (mutually exclusive with url).
+        schema: A JSON Schema string that describes the structure to extract.
+                Example — single object:
+                  '{"type":"object","properties":{"title":{"type":"string"},
+                    "price":{"type":"string"}},"required":["title","price"]}'
+                Example — list of items:
+                  '{"type":"array","items":{"type":"object","properties":
+                    {"name":{"type":"string"},"url":{"type":"string"}}}}'
+        url:    Full URL of the page to fetch and extract from (mutually exclusive
+                with `html`).
+        html:   Raw HTML string to extract from (mutually exclusive with `url`).
 
     Returns:
-        A JSON string containing the extracted data matching the provided schema.
+        A JSON string whose structure matches the provided schema.
     """
     if url is None and html is None:
         raise ValueError("Either 'url' or 'html' must be provided.")
