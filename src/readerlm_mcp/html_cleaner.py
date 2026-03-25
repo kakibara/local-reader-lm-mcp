@@ -5,7 +5,15 @@ model.  Reducing token count by 50-90% lets the 512K context window cover far
 more real content while keeping model attention focused on the main body.
 """
 
+from __future__ import annotations
+
+import logging
+import os
 import re
+
+logger = logging.getLogger(__name__)
+
+_MAX_INPUT_TOKENS = int(os.environ.get("READERLM_MAX_INPUT_TOKENS", "65536"))
 
 
 def clean_html(html: str) -> str:
@@ -56,3 +64,31 @@ def clean_html(html: str) -> str:
 def estimate_token_count(text: str) -> int:
     """Rough token estimate: ~4 characters per token (GPT-style approximation)."""
     return len(text) // 4
+
+
+def prepare_html(raw_html: str, clean: bool = True) -> str:
+    """Clean HTML and warn when the result may exceed the model's input limit.
+
+    This is the standard pre-processing step before running inference.  It
+    optionally strips noise via :func:`clean_html` and emits a warning if the
+    estimated token count is above ``READERLM_MAX_INPUT_TOKENS`` (default 65 536).
+
+    Args:
+        raw_html: The raw HTML string to prepare.
+        clean:    If ``True`` (default), apply :func:`clean_html` before
+                  tokenisation.  Set to ``False`` to pass HTML straight to the
+                  model (rarely needed).
+
+    Returns:
+        The prepared HTML string ready for inference.
+    """
+    cleaned = clean_html(raw_html) if clean else raw_html
+    token_estimate = estimate_token_count(cleaned)
+    if token_estimate > _MAX_INPUT_TOKENS:
+        logger.warning(
+            "Input HTML is ~%d tokens after cleaning (limit %d). "
+            "Processing may be slow or incomplete.",
+            token_estimate,
+            _MAX_INPUT_TOKENS,
+        )
+    return cleaned

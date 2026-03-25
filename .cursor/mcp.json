@@ -15,6 +15,14 @@
         "READERLM_MAX_INPUT_TOKENS": "65536",
         "LOG_LEVEL": "INFO"
       }
+    },
+    "gitnexus": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "gitnexus@latest",
+        "mcp"
+      ]
     }
   }
 }

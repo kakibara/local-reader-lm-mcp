@@ -18,11 +18,11 @@ import logging
 import os
 from typing import Any
 
-import httpx
 from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
 
-from .html_cleaner import clean_html, estimate_token_count
+from .html_cleaner import estimate_token_count, prepare_html
+from ._fetcher import fetch_html_async
 from .reader_client import extract_json as _extract_json
 from .reader_client import html_to_markdown as _html_to_markdown
 
@@ -56,42 +56,6 @@ mcp = FastMCP(
 )
 
 # ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-_FETCH_TIMEOUT = float(os.environ.get("FETCH_TIMEOUT_SECONDS", "30"))
-_MAX_INPUT_TOKENS = int(os.environ.get("READERLM_MAX_INPUT_TOKENS", "65536"))
-
-
-async def _fetch_html(url: str) -> str:
-    """Fetch a URL and return its raw HTML body."""
-    headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (Macintosh; Apple Silicon) "
-            "local-readerlm-mcp/0.1"
-        )
-    }
-    async with httpx.AsyncClient(follow_redirects=True, timeout=_FETCH_TIMEOUT) as client:
-        response = await client.get(url, headers=headers)
-        response.raise_for_status()
-        return response.text
-
-
-def _prepare_html(raw_html: str, clean: bool = True) -> str:
-    """Clean HTML and warn if it may exceed the model's practical input limit."""
-    cleaned = clean_html(raw_html) if clean else raw_html
-    token_estimate = estimate_token_count(cleaned)
-    if token_estimate > _MAX_INPUT_TOKENS:
-        logger.warning(
-            "Input HTML is ~%d tokens after cleaning (limit %d). "
-            "Processing may be slow or incomplete.",
-            token_estimate,
-            _MAX_INPUT_TOKENS,
-        )
-    return cleaned
-
-
-# ---------------------------------------------------------------------------
 # Tool: read_url
 # ---------------------------------------------------------------------------
 
@@ -119,8 +83,8 @@ async def read_url(url: str, clean: bool = True) -> str:
         The page's main content formatted as Markdown text.
     """
     logger.info("read_url: fetching %s (clean=%s)", url, clean)
-    raw_html = await _fetch_html(url)
-    prepared = _prepare_html(raw_html, clean=clean)
+    raw_html = await fetch_html_async(url)
+    prepared = prepare_html(raw_html, clean=clean)
     logger.info(
         "read_url: HTML ~%d tokens, running inference …",
         estimate_token_count(prepared),
@@ -154,7 +118,7 @@ def html_to_markdown(html: str, clean: bool = True) -> str:
         The content formatted as Markdown text.
     """
     logger.info("html_to_markdown: processing HTML (%d chars, clean=%s)", len(html), clean)
-    prepared = _prepare_html(html, clean=clean)
+    prepared = prepare_html(html, clean=clean)
     return _html_to_markdown(prepared)
 
 
@@ -210,11 +174,11 @@ async def extract_json(
 
     if url is not None:
         logger.info("extract_json: fetching %s", url)
-        raw_html = await _fetch_html(url)
+        raw_html = await fetch_html_async(url)
     else:
         raw_html = html  # type: ignore[assignment]
 
-    cleaned = _prepare_html(raw_html)
+    cleaned = prepare_html(raw_html)
     logger.info(
         "extract_json: cleaned HTML ~%d tokens, running inference …",
         estimate_token_count(cleaned),

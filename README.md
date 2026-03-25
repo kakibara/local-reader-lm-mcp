@@ -28,46 +28,29 @@ Apple Silicon の [MLX](https://github.com/ml-explore/mlx) フレームワーク
 - Apple Silicon (M1 〜 M4)
 - RAM 16 GB 以上推奨 (8 GB でも 4-bit 量子化なら動作可能)
 - Python 3.12 以上
-- [uv](https://docs.astral.sh/uv/) パッケージマネージャー
+- [pipx](https://pipx.pypa.io/) (推奨) または [uv](https://docs.astral.sh/uv/)
 
 ---
 
 ## セットアップ
 
-### 1. リポジトリのクローン
+### 1. インストール
 
 ```bash
-git clone https://github.com/kakibara/local-reader-lm-mcp.git
-cd local-reader-lm-mcp
+pipx install "local-reader-lm-mcp[mcp] @ git+https://github.com/kakibara/local-reader-lm-mcp.git"
 ```
 
-### 2. 依存パッケージのインストール
-
-```bash
-uv sync
-```
-
+インストール後、`readerlm-mcp` コマンドが PATH に追加される。  
 初回の MCP ツール呼び出し時にモデル (`mlx-community/jinaai-ReaderLM-v2`、約 1 GB) が
 Hugging Face Hub から自動ダウンロードされ `~/.cache/huggingface/` にキャッシュされる。
 
-### 3. 設定ファイルの準備 (任意)
+> **MCP クライアントが `readerlm-mcp` を見つけられない場合**  
+> `which readerlm-mcp` で得た絶対パス (`~/.local/bin/readerlm-mcp` など) を
+> 各クライアントの設定の `command` に指定してください。
 
-```bash
-cp .env.example .env
-# .env を編集して各パラメーターを調整する
-```
-
-### 4. MCP クライアントへの登録
-
-以下の設定で使用する `/path/to/local-reader-lm-mcp` は、クローンしたリポジトリの絶対パスに置き換えてください。
+### 2. MCP クライアントへの登録
 
 #### Cursor
-
-**プロジェクト単位 (推奨)**
-
-このプロジェクトの `.cursor/mcp.json` が既に設定済み。Cursor を再起動すると `local-readerlm` サーバーが自動で認識される。
-
-**グローバル設定 (全プロジェクトで使う場合)**
 
 `~/.cursor/mcp.json` に以下の内容をマージする:
 
@@ -75,13 +58,8 @@ cp .env.example .env
 {
   "mcpServers": {
     "local-readerlm": {
-      "command": "uv",
-      "args": [
-        "--project",
-        "/path/to/local-reader-lm-mcp",
-        "run",
-        "readerlm-mcp"
-      ],
+      "command": "readerlm-mcp",
+      "args": [],
       "env": {
         "READERLM_MODEL": "mlx-community/jinaai-ReaderLM-v2",
         "READERLM_MAX_NEW_TOKENS": "8192",
@@ -107,13 +85,8 @@ cp .env.example .env
 {
   "mcpServers": {
     "local-readerlm": {
-      "command": "uv",
-      "args": [
-        "--project",
-        "/path/to/local-reader-lm-mcp",
-        "run",
-        "readerlm-mcp"
-      ],
+      "command": "readerlm-mcp",
+      "args": [],
       "env": {
         "READERLM_MODEL": "mlx-community/jinaai-ReaderLM-v2",
         "READERLM_MAX_NEW_TOKENS": "8192",
@@ -134,18 +107,11 @@ cp .env.example .env
 
 ```bash
 claude mcp add --scope user local-readerlm \
-  -- uv --project /path/to/local-reader-lm-mcp run readerlm-mcp
-```
-
-環境変数を指定したい場合は `-e` オプションを使う:
-
-```bash
-claude mcp add --scope user local-readerlm \
   -e READERLM_MODEL=mlx-community/jinaai-ReaderLM-v2 \
   -e READERLM_MAX_NEW_TOKENS=8192 \
   -e READERLM_TEMPERATURE=0.0 \
   -e READERLM_MAX_INPUT_TOKENS=65536 \
-  -- uv --project /path/to/local-reader-lm-mcp run readerlm-mcp
+  -- readerlm-mcp
 ```
 
 登録確認:
@@ -164,13 +130,8 @@ claude mcp list
 {
   "mcpServers": {
     "local-readerlm": {
-      "command": "uv",
-      "args": [
-        "--project",
-        "/path/to/local-reader-lm-mcp",
-        "run",
-        "readerlm-mcp"
-      ],
+      "command": "readerlm-mcp",
+      "args": [],
       "env": {
         "READERLM_MODEL": "mlx-community/jinaai-ReaderLM-v2",
         "READERLM_MAX_NEW_TOKENS": "8192",
@@ -196,13 +157,8 @@ claude mcp list
   "servers": {
     "local-readerlm": {
       "type": "stdio",
-      "command": "uv",
-      "args": [
-        "--project",
-        "/path/to/local-reader-lm-mcp",
-        "run",
-        "readerlm-mcp"
-      ],
+      "command": "readerlm-mcp",
+      "args": [],
       "env": {
         "READERLM_MODEL": "mlx-community/jinaai-ReaderLM-v2",
         "READERLM_MAX_NEW_TOKENS": "8192",
@@ -223,7 +179,7 @@ claude mcp list
 
 ```bash
 # MCP サーバーを手動起動してツール一覧を確認する
-uv run readerlm-mcp
+readerlm-mcp
 ```
 
 ---
@@ -252,7 +208,41 @@ sudo sysctl iogpu.wired_limit_mb=18432
 
 ---
 
-## 開発
+## Python ライブラリとして使う
+
+`pipx install` 後はスクリプトやほかのプロジェクトからも直接インポートできる。
+
+```python
+import readerlm_mcp as rlm
+
+# HTML 文字列 → Markdown (同期)
+md = rlm.html_to_markdown("<h1>Hello</h1><p>World</p>")
+
+# URL → Markdown (同期 / 非同期)
+md = rlm.read_url("https://example.com")
+md = await rlm.read_url_async("https://example.com")
+
+# 構造化 JSON 抽出 (同期 / 非同期)
+schema = {"type": "object", "properties": {"title": {"type": "string"}}}
+result = rlm.extract_json(schema, url="https://example.com")
+result = await rlm.extract_json_async(schema, url="https://example.com")
+```
+
+ライブラリのみ使う場合 (`mcp` サーバー機能が不要な場合) は `[mcp]` エクストラを省略できる:
+
+```bash
+pip install "local-reader-lm-mcp @ git+https://github.com/kakibara/local-reader-lm-mcp.git"
+```
+
+---
+
+## 開発者向けセットアップ (クローンして使う)
+
+```bash
+git clone https://github.com/kakibara/local-reader-lm-mcp.git
+cd local-reader-lm-mcp
+uv sync
+```
 
 ```bash
 # テストの実行
@@ -272,9 +262,11 @@ local-reader-lm-mcp/
 ├── .github/workflows/ci.yml  # GitHub Actions CI
 ├── .cursor/mcp.json          # Cursor MCP 登録設定
 ├── src/readerlm_mcp/
+│   ├── __init__.py           # 公開 Python API
 │   ├── server.py             # MCP サーバー (FastMCP)
 │   ├── reader_client.py      # MLX 推論クライアント
-│   └── html_cleaner.py       # HTML 前処理
+│   ├── html_cleaner.py       # HTML 前処理
+│   └── _fetcher.py           # HTTP 取得ユーティリティ
 ├── tests/                    # pytest テスト群
 ├── scripts/sample_client.py  # 動作確認用サンプル
 ├── pyproject.toml
