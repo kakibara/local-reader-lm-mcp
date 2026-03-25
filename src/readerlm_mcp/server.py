@@ -70,9 +70,9 @@ async def _fetch_html(url: str) -> str:
         return response.text
 
 
-def _prepare_html(raw_html: str) -> str:
+def _prepare_html(raw_html: str, clean: bool = True) -> str:
     """Clean HTML and warn if it may exceed the model's practical input limit."""
-    cleaned = clean_html(raw_html)
+    cleaned = clean_html(raw_html) if clean else raw_html
     token_estimate = estimate_token_count(cleaned)
     if token_estimate > _MAX_INPUT_TOKENS:
         logger.warning(
@@ -90,23 +90,25 @@ def _prepare_html(raw_html: str) -> str:
 
 
 @mcp.tool()
-async def read_url(url: str) -> str:
+async def read_url(url: str, clean: bool = True) -> str:
     """Fetch a web page and convert its main content to Markdown.
 
     Args:
-        url: The full URL of the page to read (e.g. https://example.com/article).
+        url:   The full URL of the page to read (e.g. https://example.com/article).
+        clean: If True (default), strip scripts/styles/noise before inference.
+               Set to False to pass raw HTML directly to the model.
 
     Returns:
         The page content formatted as Markdown.
     """
-    logger.info("read_url: fetching %s", url)
+    logger.info("read_url: fetching %s (clean=%s)", url, clean)
     raw_html = await _fetch_html(url)
-    cleaned = _prepare_html(raw_html)
+    prepared = _prepare_html(raw_html, clean=clean)
     logger.info(
-        "read_url: cleaned HTML ~%d tokens, running inference …",
-        estimate_token_count(cleaned),
+        "read_url: HTML ~%d tokens, running inference …",
+        estimate_token_count(prepared),
     )
-    return _html_to_markdown(cleaned)
+    return _html_to_markdown(prepared)
 
 
 # ---------------------------------------------------------------------------
@@ -115,18 +117,20 @@ async def read_url(url: str) -> str:
 
 
 @mcp.tool()
-def html_to_markdown(html: str) -> str:
+def html_to_markdown(html: str, clean: bool = True) -> str:
     """Convert a raw HTML string to clean Markdown.
 
     Args:
-        html: The raw HTML content to convert.
+        html:  The raw HTML content to convert.
+        clean: If True (default), strip scripts/styles/noise before inference.
+               Set to False to pass raw HTML directly to the model.
 
     Returns:
         The content formatted as Markdown.
     """
-    logger.info("html_to_markdown: processing HTML (%d chars)", len(html))
-    cleaned = _prepare_html(html)
-    return _html_to_markdown(cleaned)
+    logger.info("html_to_markdown: processing HTML (%d chars, clean=%s)", len(html), clean)
+    prepared = _prepare_html(html, clean=clean)
+    return _html_to_markdown(prepared)
 
 
 # ---------------------------------------------------------------------------

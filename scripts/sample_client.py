@@ -268,6 +268,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=300.0,
         help="推論タイムアウト秒数 (デフォルト: 300)",
     )
+    parser.add_argument(
+        "--no-clean",
+        action="store_true",
+        default=False,
+        help="HTMLのノイズ除去をスキップしてそのままモデルに渡す",
+    )
     return parser
 
 
@@ -291,16 +297,18 @@ def main() -> None:
             if not args.url:
                 print("エラー: --url が必要です", file=sys.stderr)
                 sys.exit(1)
-            print(f"▶ read_url: {args.url}\n{'─'*60}")
-            result = session.call_tool("read_url", {"url": args.url})
+            clean = not args.no_clean
+            print(f"▶ read_url: {args.url} (clean={clean})\n{'─'*60}")
+            result = session.call_tool("read_url", {"url": args.url, "clean": clean})
             _print_result(result)
             return
 
         # ── html_to_markdown ───────────────────────────────────────────
         if args.tool == "html_to_markdown":
             html = args.html or "<h1>Hello, World!</h1><p>This is a <b>test</b>.</p>"
-            print(f"▶ html_to_markdown\n入力HTML:\n{html}\n{'─'*60}")
-            result = session.call_tool("html_to_markdown", {"html": html})
+            clean = not args.no_clean
+            print(f"▶ html_to_markdown (clean={clean})\n入力HTML:\n{html}\n{'─'*60}")
+            result = session.call_tool("html_to_markdown", {"html": html, "clean": clean})
             _print_result(result)
             return
 
