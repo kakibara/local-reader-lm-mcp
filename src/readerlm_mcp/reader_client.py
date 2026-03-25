@@ -85,6 +85,15 @@ def _build_prompt(tokenizer: Any, system: str, user: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _make_sampler() -> Any:
+    """温度設定済みのサンプラーを返す (mlx_lm >= 0.21 対応)。"""
+    try:
+        from mlx_lm.sample_utils import make_sampler  # type: ignore[import]
+        return make_sampler(temp=TEMPERATURE)
+    except ImportError:
+        return None
+
+
 def html_to_markdown(html: str) -> str:
     """Convert cleaned HTML to Markdown using ReaderLM-v2 via MLX."""
     from mlx_lm import generate  # type: ignore[import]
@@ -98,7 +107,7 @@ def html_to_markdown(html: str) -> str:
         tokenizer,
         prompt=prompt,
         max_tokens=MAX_NEW_TOKENS,
-        temp=TEMPERATURE,
+        sampler=_make_sampler(),
         verbose=False,
     )
     return result.strip()
@@ -123,7 +132,7 @@ def extract_json(html: str, schema: dict[str, Any]) -> str:
         tokenizer,
         prompt=prompt,
         max_tokens=MAX_NEW_TOKENS,
-        temp=TEMPERATURE,
+        sampler=_make_sampler(),
         verbose=False,
     )
     return result.strip()
