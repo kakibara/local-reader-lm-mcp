@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "local-readerlm": {
+      "command": "uv",
+      "args": [
+        "--project",
+        "/Users/akiyuki.sakakibara/gits/local-reader-lm-mcp",
+        "run",
+        "readerlm-mcp"
+      ],
+      "env": {
+        "READERLM_MODEL": "mlx-community/jinaai-ReaderLM-v2",
+        "READERLM_MAX_NEW_TOKENS": "8192",
+        "READERLM_TEMPERATURE": "0.0",
+        "READERLM_MAX_INPUT_TOKENS": "65536",
+        "LOG_LEVEL": "INFO"
+      }
+    }
+  }
+}
