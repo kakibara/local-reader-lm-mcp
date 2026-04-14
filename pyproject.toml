@@ -37,7 +37,7 @@ package = true
 
 [dependency-groups]
 dev = [
-    "pytest>=8.3.0",
+    "pytest>=9.0.3",
     "pytest-asyncio>=0.24.0",
     # Include MCP extras during development so server tests run
     "mcp[cli]>=1.4.0",
